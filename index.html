@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulse Budget & Spending Tracker</title>
+  <style>
+    :root {
+      --bg: #070510;
+      --bg-glow: radial-gradient(circle at top right, #1e1136 0%, #070510 60%);
+      --card: rgba(24, 20, 44, 0.85);
+      --card-border: rgba(139, 92, 246, 0.3);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #06b6d4;
+      --purple: #a855f7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --danger: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
+      color: var(--text);
+      padding: 18px 16px 80px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    /* Warning Alert Banner */
+    .warning-banner {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.4;
+      animation: slideDown 0.25s ease;
+    }
+
+    .warning-banner.caution {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      color: #fcd34d;
+    }
+
+    .warning-banner.danger {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(244, 63, 94, 0.75);
+      color: #fda4af;
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.25);
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #38bdf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .budget-toggle-btn {
+      background: rgba(168, 85, 247, 0.18);
+      border: 1px solid rgba(168, 85, 247, 0.5);
+      color: #e9d5ff;
+      padding: 7px 13px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Inline Limit Editor Box */
+    .limit-editor {
+      display: none;
+      background: rgba(15, 12, 30, 0.95);
+      border: 1px solid var(--purple);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .limit-editor.open {
+      display: flex;
+    }
+
+    .limit-editor input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      background: #070510;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+
+    .limit-save-btn {
+      background: var(--purple);
+      color: #fff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .limit-cancel-btn {
+      background: rgba(148, 163, 184, 0.2);
+      color: var(--muted);
+      border: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Glass Card */
+    .glass-card {
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .summary-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 12px;
+    }
+
+    .summary-top span.label {
+      color: var(--muted);
+      font-size: 0.85rem;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .summary-top h2 {
+      font-size: 2.35rem;
+      font-weight: 800;
+      color: #38bdf8;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .remaining-badge {
+      text-align: right;
+      font-size: 0.88rem;
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 11px;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #06b6d4, #10b981);
+      border-radius: 999px;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .budget-subtext {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* Category Pills Grid */
+    .breakdown {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .cat-box {
+      background: var(--card);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      padding: 12px 14px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .cat-box.active-filter {
+      border-color: var(--cyan);
+      background: rgba(6, 182, 212, 0.16);
+    }
+
+    .cat-box span:last-child {
+      font-weight: 700;
+      color: #34d399;
+    }
+
+    /* Quick-Add Chips */
+    .quick-chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+
+    .quick-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      white-space: nowrap;
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(6, 182, 212, 0.38);
+      color: #67e8f9;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Form Inputs */
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 10px;
+    }
+
+    .form-grid input, .form-grid select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(10, 8, 22, 0.9);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .form-grid input:focus, .form-grid select:focus {
+      border-color: var(--cyan);
+    }
+
+    .form-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    .add-btn {
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .reset-form-btn {
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.5);
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* History Controls */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 18px 0 12px;
+    }
+
+    .header-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .small-btn {
+      padding: 6px 11px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .export-btn {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .clear-btn {
+      background: rgba(244, 63, 94, 0.14);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+    }
+
+    /* Expense List */
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    li {
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 14px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .item-info strong {
+      display: block;
+      font-size: 0.98rem;
+      margin-bottom: 2px;
+    }
+
+    .item-info small {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .item-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .item-amount {
+      font-weight: 700;
+      font-size: 1.02rem;
+    }
+
+    .delete-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+      font-size: 1rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .delete-btn:hover {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px;
+      font-size: 0.9rem;
+    }
+
+    /* Undo Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #1e1b4b;
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+      transition: transform 0.25s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast button {
+      background: var(--cyan);
+      color: #070510;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Warning Alert Banner -->
+  <div id="warningBanner" class="warning-banner"></div>
+
+  <header>
+    <h1>✦ Pulse Budget</h1>
+    <button type="button" class="budget-toggle-btn" id="toggleLimitBtn">Limit: $2,000 ✎</button>
+  </header>
+
+  <!-- Inline Custom Limit Editor -->
+  <div class="limit-editor" id="limitEditor">
+    <input type="number" id="limitInput" step="1" min="1" placeholder="Enter your limit ($)" />
+    <button type="button" class="limit-save-btn" id="saveLimitBtn">Save</button>
+    <button type="button" class="limit-cancel-btn" id="closeLimitBtn">✕</button>
+  </div>
+
+  <!-- Summary + Budget Progress -->
+  <div class="glass-card">
+    <div class="summary-top">
+      <div>
+        <span class="label">Total Spent</span>
+        <h2 id="totalAmount">$0.00</h2>
+      </div>
+      <div class="remaining-badge" id="remainingText">$2,000.00 left</div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="budget-subtext">
+      <span id="percentText">0% of limit used</span>
+      <span id="filterStatus">Showing: All</span>
+    </div>
+  </div>
+
+  <!-- Category Cards -->
+  <div class="breakdown" id="categoryBreakdown"></div>
+
+  <!-- Add Expense Form -->
+  <div class="glass-card">
+    <div class="quick-chips">
+      <button type="button" class="chip" data-desc="Coffee" data-amt="5" data-cat="Food & Dining">☕ Coffee $5</button>
+      <button type="button" class="chip" data-desc="Lunch" data-amt="15" data-cat="Food & Dining">🍔 Lunch $15</button>
+      <button type="button" class="chip" data-desc="Gas Fill-up" data-amt="45" data-cat="Gas & Transit">⛽ Gas $45</button>
+      <button type="button" class="chip" data-desc="Groceries" data-amt="65" data-cat="Food & Dining">🛒 Groceries $65</button>
+    </div>
+
+    <form class="form-grid" id="expenseForm">
+      <input type="text" id="desc" placeholder="What did you buy? (e.g., Coffee, Uber)" required />
+      <div class="input-row">
+        <input type="number" id="amount" step="0.01" min="0.01" placeholder="Amount ($)" required />
+        <select id="category">
+          <option value="Food & Dining">🍔 Food & Dining</option>
+          <option value="Gas & Transit">⛽ Gas & Transit</option>
+          <option value="Bills & Rent">⚡ Bills & Rent</option>
+          <option value="Shopping">🛍️ Shopping</option>
+          <option value="Other">📦 Other</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="add-btn">+ Add Expense</button>
+        <button type="button" class="reset-form-btn" id="cancelInputBtn">✕ Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Expense List Header -->
+  <div class="history-header">
+    <h3>Recent Transactions</h3>
+    <div class="header-btns">
+      <button type="button" class="small-btn export-btn" id="exportCsvBtn">↓ CSV</button>
+      <button type="button" class="small-btn clear-btn" id="clearAllBtn">Clear All</button>
+    </div>
+  </div>
+
+  <ul id="expenseList"></ul>
+
+  <!-- Undo Toast -->
+  <div class="toast" id="undoToast">
+    <span>Expense deleted</span>
+    <button type="button" id="undoBtn">Undo</button>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("expenseForm");
+      const descInput = document.getElementById("desc");
+      const amountInput = document.getElementById("amount");
+      const categoryInput = document.getElementById("category");
+      const cancelInputBtn = document.getElementById("cancelInputBtn");
+      const expenseList = document.getElementById("expenseList");
+      const totalAmountEl = document.getElementById("totalAmount");
+      const remainingTextEl = document.getElementById("remainingText");
+      const progressFillEl = document.getElementById("progressFill");
+      const percentTextEl = document.getElementById("percentText");
+      const filterStatusEl = document.getElementById("filterStatus");
+      const categoryBreakdownEl = document.getElementById("categoryBreakdown");
+      const warningBannerEl = document.getElementById("warningBanner");
+
+      // Limit editor controls
+      const toggleLimitBtn = document.getElementById("toggleLimitBtn");
+      const limitEditor = document.getElementById("limitEditor");
+      const limitInput = document.getElementById("limitInput");
+      const saveLimitBtn = document.getElementById("saveLimitBtn");
+      const closeLimitBtn = document.getElementById("closeLimitBtn");
+
+      const clearAllBtn = document.getElementById("clearAllBtn");
+      const exportCsvBtn = document.getElementById("exportCsvBtn");
+      const undoToast = document.getElementById("undoToast");
+      const undoBtn = document.getElementById("undoBtn");
+
+      // Safely load data from localStorage
+      let expenses = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem("pulse_expenses_v2"));
+        if (Array.isArray(raw)) {
+          expenses = raw.map(item => ({
+            desc: String(item.desc || "Item"),
+            amount: Number(item.amount) || 0,
+            category: String(item.category || "Other"),
+            date: String(item.date || "Today")
+          }));
+        }
+      } catch (e) {
+        expenses = [];
+      }
+
+      let monthlyBudget = Number(localStorage.getItem("pulse_budget_v2"));
+      if (!monthlyBudget || monthlyBudget <= 0) monthlyBudget = 2000;
+
+      let activeCategoryFilter = "ALL";
+      let lastDeletedItem = null;
+      let lastDeletedIndex = null;
+      let toastTimeout = null;
+      let alertedThreshold = ""; // Tracks whether 75% or 100% popup alert was already shown
+
+      function saveAndRender() {
+        localStorage.setItem("pulse_expenses_v2", JSON.stringify(expenses));
+        localStorage.setItem("pulse_budget_v2", String(monthlyBudget));
+        renderUI();
+      }
+
+      function renderUI() {
+        toggleLimitBtn.textContent = `Limit: $${monthlyBudget.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ✎`;
+        expenseList.innerHTML = "";
+
+        let total = 0;
+        const categoryTotals = {
+          "Food & Dining": 0,
+          "Gas & Transit": 0,
+          "Bills & Rent": 0,
+          "Shopping": 0,
+          "Other": 0
+        };
+
+        for (let i = 0; i < expenses.length; i++) {
+          const amt = Number(expenses[i].amount) || 0;
+          total += amt;
+          const cat = expenses[i].category;
+          if (Object.prototype.hasOwnProperty.call(categoryTotals, cat)) {
+            categoryTotals[cat] += amt;
+          } else {
+            categoryTotals["Other"] += amt;
+          }
+        }
+
+        // Update Total Display
+        totalAmountEl.textContent = `$${total.toFixed(2)}`;
+
+        const remaining = monthlyBudget - total;
+        const rawPct = monthlyBudget > 0 ? (total / monthlyBudget) * 100 : 0;
+        const clampedPct = Math.min(Math.max(rawPct, 0), 100);
+
+        progressFillEl.style.width = `${clampedPct}%`;
+        percentTextEl.textContent = `${Math.round(rawPct)}% of limit used`;
+
+        // Warning & Limit Status Logic
+        warningBannerEl.className = "warning-banner";
+        warningBannerEl.innerHTML = "";
+
+        if (total >= monthlyBudget) {
+          const overAmt = Math.abs(remaining).toFixed(2);
+          remainingTextEl.textContent = overAmt === "0.00" ? "$0.00 left (Limit Reached!)" : `$${overAmt} OVER limit!`;
+          remainingTextEl.style.color = "#f43f5e";
+          progressFillEl.style.background = "#f43f5e";
+
+          warningBannerEl.className = "warning-banner danger";
+          warningBannerEl.innerHTML = `<span>🛑</span><span><strong>STOP SPENDING:</strong> You have reached your $${monthlyBudget.toFixed(2)} limit!</span>`;
+        } else if (rawPct >= 75) {
+          remainingTextEl.textContent = `$${remaining.toFixed(2)} left`;
+          remainingTextEl.style.color = "#f59e0b";
+          progressFillEl.style.background = "linear-gradient(90deg, #f59e0b, #f43f5e)";
+
+          warningBannerEl.className = "warning-banner caution";
+          warningBannerEl.innerHTML = `<span>⚠️</span><span><strong>LIMIT WARNING:</strong> You've used ${Math.round(rawPct)}% of your budget — only <strong>$${remaining.toFixed(2)}</strong> left before you hit your cap!</span>`;
+        } else {
+          remainingTextEl.textContent = `$${remaining.toFixed(2)} left`;
+          remainingTextEl.style.color = "#10b981";
+          progressFillEl.style.background = "linear-gradient(90deg, #06b6d4, #10b981)";
+        }
+
+        // Render Category Cards
+        categoryBreakdownEl.innerHTML = "";
+        Object.entries(categoryTotals).forEach(([cat, amt]) => {
+          const div = document.createElement("div");
+          div.className = `cat-box ${activeCategoryFilter === cat ? "active-filter" : ""}`;
+          div.innerHTML = `<span>${cat}</span><span>$${amt.toFixed(2)}</span>`;
+          div.addEventListener("click", () => {
+            activeCategoryFilter = activeCategoryFilter === cat ? "ALL" : cat;
+            renderUI();
+          });
+          categoryBreakdownEl.appendChild(div);
+        });
+
+        filterStatusEl.textContent = activeCategoryFilter === "ALL"
+          ? "Showing: All (Tap category to filter)"
+          : `Filtered: ${activeCategoryFilter}`;
+
+        // Render Filtered Expense List
+        const filteredExpenses = expenses
+          .map((item, originalIndex) => ({ ...item, originalIndex }))
+          .filter(item => activeCategoryFilter === "ALL" || item.category === activeCategoryFilter);
+
+        if (filteredExpenses.length === 0) {
+          expenseList.innerHTML = `<div class="empty-state">No expenses recorded here yet.</div>`;
+          return;
+        }
+
+        filteredExpenses.forEach(item => {
+          const li = document.createElement("li");
+
+          const infoDiv = document.createElement("div");
+          infoDiv.className = "item-info";
+          infoDiv.innerHTML = `<strong>${item.desc}</strong><small>${item.category} • ${item.date}</small>`;
+
+          const rightDiv = document.createElement("div");
+          rightDiv.className = "item-right";
+
+          const amtSpan = document.createElement("span");
+          amtSpan.className = "item-amount";
+          amtSpan.textContent = `$${Number(item.amount).toFixed(2)}`;
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-btn";
+          delBtn.textContent = "✕";
+          delBtn.title = "Delete expense";
+          delBtn.addEventListener("click", () => deleteExpense(item.originalIndex));
+
+          rightDiv.appendChild(amtSpan);
+          rightDiv.appendChild(delBtn);
+          li.appendChild(infoDiv);
+          li.appendChild(rightDiv);
+          expenseList.appendChild(li);
+        });
+      }
+
+      function checkLimitWarningPopup(newTotal) {
+        const pct = (newTotal / monthlyBudget) * 100;
+        if (newTotal >= monthlyBudget && alertedThreshold !== "100") {
+          alertedThreshold = "100";
+          alert(`🛑 STOP! You have reached your spending limit of $${monthlyBudget.toFixed(2)}!`);
+        } else if (pct >= 75 && pct < 100 && alertedThreshold !== "75" && alertedThreshold !== "100") {
+          alertedThreshold = "75";
+          const left = (monthlyBudget - newTotal).toFixed(2);
+          alert(`⚠️ Warning: You've used ${Math.round(pct)}% of your limit. Only $${left} remaining!`);
+        }
+      }
+
+      function addExpenseItem(desc, amount, category) {
+        const numericAmount = parseFloat(amount);
+        if (!desc || isNaN(numericAmount) || numericAmount <= 0) return;
+
+        const today = new Date().toLocaleDateString("en-CA", {
+          month: "short",
+          day: "numeric"
+        });
+
+        expenses.unshift({
+          desc: desc,
+          amount: numericAmount,
+          category: category,
+          date: today
+        });
+
+        saveAndRender();
+
+        const updatedTotal = expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        checkLimitWarningPopup(updatedTotal);
+      }
+
+      // Form Submit
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        addExpenseItem(descInput.value.trim(), amountInput.value, categoryInput.value);
+        descInput.value = "";
+        amountInput.value = "";
+      });
+
+      // Quick-Add Chips
+      document.querySelectorAll(".chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          addExpenseItem(chip.dataset.desc, chip.dataset.amt, chip.dataset.cat);
+        });
+      });
+
+      // Cancel Input Fields
+      cancelInputBtn.addEventListener("click", () => {
+        descInput.value = "";
+        amountInput.value = "";
+        descInput.focus();
+      });
+
+      // Delete Item with Undo
+      function deleteExpense(index) {
+        lastDeletedItem = expenses[index];
+        lastDeletedIndex = index;
+        expenses.splice(index, 1);
+        alertedThreshold = ""; // Reset alert state if user drops back below threshold
+        saveAndRender();
+
+        undoToast.classList.add("show");
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          undoToast.classList.remove("show");
+        }, 4000);
+      }
+
+      undoBtn.addEventListener("click", () => {
+        if (lastDeletedItem !== null) {
+          expenses.splice(lastDeletedIndex, 0, lastDeletedItem);
+          lastDeletedItem = null;
+          undoToast.classList.remove("show");
+          saveAndRender();
+        }
+      });
+
+      // Inline Limit Editor Controls
+      toggleLimitBtn.addEventListener("click", () => {
+        limitInput.value = monthlyBudget;
+        limitEditor.classList.toggle("open");
+        if (limitEditor.classList.contains("open")) {
+          limitInput.focus();
+          limitInput.select();
+        }
+      });
+
+      saveLimitBtn.addEventListener("click", () => {
+        const val = parseFloat(limitInput.value);
+        if (!isNaN(val) && val > 0) {
+          monthlyBudget = val;
+          alertedThreshold = "";
+          limitEditor.classList.remove("open");
+          saveAndRender();
+        }
+      });
+
+      closeLimitBtn.addEventListener("click", () => {
+        limitEditor.classList.remove("open");
+      });
+
+      // Clear All
+      clearAllBtn.addEventListener("click", () => {
+        if (expenses.length > 0 && confirm("Delete all saved expenses?")) {
+          expenses = [];
+          alertedThreshold = "";
+          saveAndRender();
+        }
+      });
+
+      // Export CSV
+      exportCsvBtn.addEventListener("click", () => {
+        if (expenses.length === 0) return alert("No expenses to export!");
+        const rows = [["Description", "Category", "Amount", "Date"]];
+        expenses.forEach(e => {
+          rows.push([`"${e.desc}"`, `"${e.category}"`, Number(e.amount).toFixed(2), `"${e.date}"`]);
+        });
+        const csvContent = "data:text/csv;charset=utf-8," + rows.map(r => r.join(",")).join("\n");
+        const link = document.createElement("a");
+        link.setAttribute("href", encodeURI(csvContent));
+        link.setAttribute("download", "my_spending.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
+
+      // Initial render
+      renderUI();
+    });
+  </script>
+</body>
+</html>
